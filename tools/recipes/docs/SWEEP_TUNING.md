@@ -441,8 +441,8 @@ When TTFT and/or TPOT objectives are supplied, Recipes uses an **adaptive SLA
 boundary search** instead of uniformly sampling the entire workload range.
 
 The controller always measures concurrency 1 as a single-request baseline.
-The supplied `--concurrency` remains the seed, which is measured next unless
-it is already 1. The controller grows upward until it finds the first SLA
+The seed is the smaller of `--concurrency` and the effective hard cap. It is
+measured next unless it is 1. The controller grows until it finds the first SLA
 failure (or shrinks downward when the seed fails), reuses the baseline result
 when reaching 1, then binary-searches the integer PASS/FAIL bracket. One vLLM
 server remains running throughout this refinement, so midpoint probes do not
@@ -492,7 +492,9 @@ concurrency stage is invoked through the full staged workflow.
 
 The default growth factor is `2` and the default hard cap is `1000`.
 Generated runners accept `--growth-factor VALUE` and
-`--max-concurrency-cap VALUE`.
+`--max-concurrency-cap VALUE`. The adaptive stage limits both the seed and
+later probes to this cap and to the 1000 measured requests available per run.
+The representative TP/DP workload is unchanged.
 
 Without TTFT/TPOT objectives there is no SLA boundary. In that mode the
 generated runner keeps vLLM Workload Explorer:

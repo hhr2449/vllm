@@ -17,7 +17,8 @@ from vllm.benchmarks.sweep.serve import run_server
 from vllm.benchmarks.sweep.serve_workload import run_comb_workload
 
 DEFAULT_MINIMUM_COMPLIANCE = 0.99
-DEFAULT_MAX_CONCURRENCY_CAP = 1000
+MAX_NUM_PROMPTS = 1000
+DEFAULT_MAX_CONCURRENCY_CAP = MAX_NUM_PROMPTS
 DEFAULT_GROWTH_FACTOR = 2.0
 
 
@@ -28,7 +29,7 @@ def _number(value: object) -> float | None:
 
 
 def _num_prompts(concurrency: int) -> int:
-    return min(1000, max(100, concurrency * 10))
+    return min(MAX_NUM_PROMPTS, max(100, concurrency * 10))
 
 
 def _sla_eligible(
@@ -132,8 +133,13 @@ def main() -> int:
     if args.ttft_sla_ms is None and args.tpot_sla_ms is None:
         raise ValueError("Adaptive search requires TTFT and/or TPOT SLA.")
 
-    seed = args.seed_concurrency
-    cap = max(seed, args.max_concurrency_cap)
+    # A batch cannot exercise more concurrent clients than it has requests.
+    cap = min(args.max_concurrency_cap, MAX_NUM_PROMPTS)
+    seed = min(args.seed_concurrency, cap)
+    if cap != args.max_concurrency_cap:
+        print(f"Limiting concurrency to the measured request budget ({cap}).")
+    if seed != args.seed_concurrency:
+        print(f"Limiting seed concurrency to the effective cap ({cap}).")
     results_dir = Path(args.results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)
 
@@ -174,7 +180,7 @@ def main() -> int:
                 experiment_dir=results_dir,
                 num_runs=args.num_runs,
                 dry_run=False,
-                warmup_num_prompts=min(concurrency, 1000),
+                warmup_num_prompts=concurrency,
                 continue_on_error=args.continue_on_error,
                 workload_var="max_concurrency",
                 workload_value=concurrency,
