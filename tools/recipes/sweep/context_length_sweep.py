@@ -181,6 +181,14 @@ def run(args: argparse.Namespace) -> int:
                         timeout=args.bench_timeout,
                     )
             data = json.loads(result_path.read_text(encoding="utf-8"))
+            completed = data.get("completed")
+            failed = data.get("failed")
+            record.update(completed=completed, failed=failed)
+            if completed != args.num_prompts or failed != 0:
+                raise ValueError(
+                    f"Expected {args.num_prompts} successful requests, "
+                    f"got completed={completed}, failed={failed}"
+                )
             p99_ttft = metric(data, "p99_ttft_ms")
             p99_tpot = metric(data, "p99_tpot_ms")
             if p99_ttft is None or p99_tpot is None:
