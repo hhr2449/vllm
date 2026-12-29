@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shlex
 import signal
@@ -28,6 +29,13 @@ def positive_int(value: str) -> int:
     parsed = int(value)
     if parsed <= 0:
         raise argparse.ArgumentTypeError("must be positive")
+    return parsed
+
+
+def positive_ms(value: str) -> float:
+    parsed = float(value)
+    if not math.isfinite(parsed) or parsed <= 0:
+        raise argparse.ArgumentTypeError("must be finite and positive")
     return parsed
 
 
@@ -259,8 +267,8 @@ def main() -> int:
     p.add_argument("--concurrency", type=positive_int, required=True)
     p.add_argument("--num-prompts", type=positive_int, default=100)
     p.add_argument("--context-margin", type=int, default=128)
-    p.add_argument("--ttft-sla-ms", type=float)
-    p.add_argument("--tpot-sla-ms", type=float)
+    p.add_argument("--ttft-sla-ms", type=positive_ms)
+    p.add_argument("--tpot-sla-ms", type=positive_ms)
     p.add_argument("--port", type=positive_int, default=8001)
     p.add_argument("--server-timeout", type=positive_int, default=1800)
     p.add_argument("--bench-timeout", type=positive_int, default=1800)
@@ -273,10 +281,6 @@ def main() -> int:
     args = p.parse_args()
     if args.context_margin < 0:
         p.error("--context-margin must be nonnegative")
-    if args.ttft_sla_ms is not None and args.ttft_sla_ms <= 0:
-        p.error("--ttft-sla-ms must be positive")
-    if args.tpot_sla_ms is not None and args.tpot_sla_ms <= 0:
-        p.error("--tpot-sla-ms must be positive")
     try:
         return run(args)
     except (ValueError, OSError, yaml.YAMLError) as exc:
